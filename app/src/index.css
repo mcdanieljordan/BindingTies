@@ -172,6 +172,10 @@ label.f > input, label.f > select, label.f > textarea { color: var(--ink); font-
 .pr-dcol { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 14px; font-weight: 800; color: #000; }
 .pr-dcol .pr-box { width: 30px; height: 30px; border-width: 3px; border-radius: 6px; }
 .pr-grid .pr-days { margin: 6px auto 0; }
+.pr-days.tight { gap: 6px; }
+.pr-days.tight .pr-box { width: 22px; height: 22px; border-width: 2px; }
+.pr-step, .pr-label { min-width: 0; }
+.pr-label { overflow-wrap: anywhere; }
 
 /* ---------- front door (sign in, family, who's using) ---------- */
 .gate { min-height: 100%; display: grid; place-items: center; padding: 20px; background: radial-gradient(ellipse at 80% 0, color-mix(in srgb, var(--primary) 25%, transparent), transparent 45%), var(--bg); }
