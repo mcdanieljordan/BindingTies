@@ -305,10 +305,11 @@ function PrintStudio({ r, childName }: { r: Routine; childName?: string }) {
   const days = [...r.days].sort((a, b) => a - b)
   const n = r.steps.length
   // long lists split into 2 or 3 columns so they still fit one page
-  const autoCols = n > 18 ? 3 : n > 9 ? 2 : 1
+  const autoCols = n > 14 ? 3 : n > 8 ? 2 : 1
   const cols = colSetting === 'auto' ? autoCols : Number(colSetting)
-  const pic = cols > 1 ? 56 : 64
-  const tight = cols > 1 ? ' tight' : ''
+  // fixed picture size per column count; multi-column rows stack the day boxes under the name so nothing spills over
+  const pic = cols === 1 ? 80 : cols === 2 ? 64 : 48
+  const listCls = `pr-list${cols > 1 ? ' pr-stack' : ''}${cols > 2 ? ' pr-c3' : ''}`
   return (
     <>
       <div className="card no-print">
@@ -324,13 +325,13 @@ function PrintStudio({ r, childName }: { r: Routine; childName?: string }) {
       <div className="print-root">
         <div className="pr-sheet pr-fill">
           <div className="pr-head"><h1>{r.name}</h1><div style={{ fontSize: 22, fontWeight: 700 }}>{childName ?? ''}</div></div>
-          <div className={layout === 'grid' ? 'pr-grid' : 'pr-list'} style={{ ['--cols' as string]: cols }}>
+          <div className={layout === 'grid' ? 'pr-grid' : listCls} style={{ ['--cols' as string]: cols }}>
             {r.steps.map((s) => (
               <div className="pr-step" key={s.id}>
                 <div className="pr-pic" style={{ width: pic, height: pic }}><Pic s={s} size={pic} print /></div>
-                <div className="pr-label">{s.title}{s.mins ? <span style={{ fontSize: 16, fontWeight: 500 }}> ({s.mins} min)</span> : null}</div>
+                <div className="pr-label">{s.title}{s.mins ? <span className="pr-mins"> ({s.mins} min)</span> : null}</div>
                 {boxes && days.length > 0 && (
-                  <div className={`pr-days${tight}`}>
+                  <div className="pr-days">
                     {days.map((d) => <div className="pr-dcol" key={d}><span>{DAY_LETTER[d]}</span><i className="pr-box" /></div>)}
                   </div>
                 )}

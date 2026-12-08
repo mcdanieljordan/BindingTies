@@ -164,7 +164,7 @@ label.f > input, label.f > select, label.f > textarea { color: var(--ink); font-
 .pr-box { width: 40px; height: 40px; border: 4px solid #000; border-radius: 8px; flex: none; }
 .pr-foot { margin-top: 12px; font-size: 13px; color: #444; text-align: center; }
 /* fill the whole page: the list stretches to the bottom and rows share the height evenly */
-.pr-sheet.pr-fill { min-height: 250mm; display: flex; flex-direction: column; }
+.pr-sheet.pr-fill { min-height: 240mm; display: flex; flex-direction: column; }
 .pr-fill .pr-list, .pr-fill .pr-grid { flex: 1; display: grid; grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr)); grid-auto-rows: 1fr; column-gap: 24px; }
 .pr-fill .pr-list .pr-step { border-bottom: 2px dashed #888; }
 .pr-fill .pr-foot { margin-top: auto; padding-top: 12px; }
@@ -172,10 +172,20 @@ label.f > input, label.f > select, label.f > textarea { color: var(--ink); font-
 .pr-dcol { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 14px; font-weight: 800; color: #000; }
 .pr-dcol .pr-box { width: 30px; height: 30px; border-width: 3px; border-radius: 6px; }
 .pr-grid .pr-days { margin: 6px auto 0; }
-.pr-days.tight { gap: 6px; }
-.pr-days.tight .pr-box { width: 22px; height: 22px; border-width: 2px; }
 .pr-step, .pr-label { min-width: 0; }
-.pr-label { overflow-wrap: anywhere; }
+.pr-label { overflow-wrap: break-word; line-height: 1.15; }
+.pr-mins { font-size: 16px; font-weight: 500; }
+/* 2-3 columns: picture + name on top, day boxes on their own line underneath, sized to fit the column */
+.pr-list.pr-stack .pr-step { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "pic label" "days days"; column-gap: 12px; row-gap: 6px; align-items: center; align-content: center; padding: 8px 4px; }
+.pr-list.pr-stack .pr-pic { grid-area: pic; }
+.pr-list.pr-stack .pr-label { grid-area: label; font-size: 22px; }
+.pr-list.pr-stack .pr-mins { display: block; font-size: 15px; }
+.pr-list.pr-stack .pr-days { grid-area: days; margin: 0; gap: 6px; min-width: 0; }
+.pr-list.pr-stack .pr-dcol { flex: 1 1 0; min-width: 0; max-width: 38px; }
+.pr-list.pr-stack .pr-dcol .pr-box { width: 100%; height: auto; aspect-ratio: 1; }
+.pr-list.pr-c3 .pr-label { font-size: 18px; }
+.pr-list.pr-c3 .pr-dcol { font-size: 12px; }
+.pr-list.pr-c3 .pr-dcol .pr-box { border-width: 2.5px; border-radius: 5px; }
 
 /* ---------- front door (sign in, family, who's using) ---------- */
 .gate { min-height: 100%; display: grid; place-items: center; padding: 20px; background: radial-gradient(ellipse at 80% 0, color-mix(in srgb, var(--primary) 25%, transparent), transparent 45%), var(--bg); }
