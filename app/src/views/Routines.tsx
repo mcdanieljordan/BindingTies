@@ -301,23 +301,20 @@ const DAY_LETTER = ['Su', 'M', 'T', 'W', 'TH', 'F', 'Sa']
 function PrintStudio({ r, childName }: { r: Routine; childName?: string }) {
   const [layout, setLayout] = useState<'list' | 'grid'>('list')
   const [colSetting, setColSetting] = useState<'auto' | '1' | '2' | '3'>('auto')
-  const [size, setSize] = useState(72)
   const [boxes, setBoxes] = useState(true)
-  const [nums, setNums] = useState(true)
   const days = [...r.days].sort((a, b) => a - b)
   const n = r.steps.length
   // long lists split into 2 or 3 columns so they still fit one page
   const autoCols = n > 18 ? 3 : n > 9 ? 2 : 1
   const cols = colSetting === 'auto' ? autoCols : Number(colSetting)
-  const pic = cols > 1 ? Math.min(size, 60) : size
+  const pic = cols > 1 ? 56 : 64
+  const tight = cols > 1 ? ' tight' : ''
   return (
     <>
       <div className="card no-print">
         <div className="row">
           <div className="seg"><button className={layout === 'list' ? 'on' : ''} onClick={() => setLayout('list')}>Rows</button><button className={layout === 'grid' ? 'on' : ''} onClick={() => setLayout('grid')}>Cards</button></div>
           <label className="row muted">Columns<select value={colSetting} onChange={(e) => setColSetting(e.target.value as 'auto' | '1' | '2' | '3')}><option value="auto">Auto</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
-          <label className="row muted">Picture size<input type="range" min={44} max={140} value={size} onChange={(e) => setSize(Number(e.target.value))} /></label>
-          <label className="row muted"><input type="checkbox" checked={nums} onChange={(e) => setNums(e.target.checked)} />Numbers</label>
           <label className="row muted"><input type="checkbox" checked={boxes} onChange={(e) => setBoxes(e.target.checked)} />Check boxes</label>
           <span className="sp" />
           <button className="btn primary" onClick={() => window.print()}><Printer size={16} />Print</button>
@@ -328,13 +325,12 @@ function PrintStudio({ r, childName }: { r: Routine; childName?: string }) {
         <div className="pr-sheet pr-fill">
           <div className="pr-head"><h1>{r.name}</h1><div style={{ fontSize: 22, fontWeight: 700 }}>{childName ?? ''}</div></div>
           <div className={layout === 'grid' ? 'pr-grid' : 'pr-list'} style={{ ['--cols' as string]: cols }}>
-            {r.steps.map((s, i) => (
+            {r.steps.map((s) => (
               <div className="pr-step" key={s.id}>
-                {nums && <div className="pr-num">{i + 1}</div>}
                 <div className="pr-pic" style={{ width: pic, height: pic }}><Pic s={s} size={pic} print /></div>
                 <div className="pr-label">{s.title}{s.mins ? <span style={{ fontSize: 16, fontWeight: 500 }}> ({s.mins} min)</span> : null}</div>
                 {boxes && days.length > 0 && (
-                  <div className="pr-days">
+                  <div className={`pr-days${tight}`}>
                     {days.map((d) => <div className="pr-dcol" key={d}><span>{DAY_LETTER[d]}</span><i className="pr-box" /></div>)}
                   </div>
                 )}
