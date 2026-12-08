@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { ArrowDown, ArrowUp, Check, Eye, ImagePlus, ListChecks, Plus, Printer, RotateCcw, Trash2, X, Play } from 'lucide-react'
-import { db, type Routine, type Step } from '../db'
+import { ArrowDown, ArrowUp, Check, Copy, Eye, EyeOff, ImagePlus, ListChecks, Plus, Printer, RotateCcw, Star, Trash2, X, Play } from 'lucide-react'
+import { db, setKV, type PhotoBlob, type Routine, type Step } from '../db'
 import { Ico, ICONS, ICON_CATS, getIcon } from '../lib/icons'
-import { useMembers, useRoutines, useRuns } from '../lib/useData'
+import { useIconPrefs, useMembers, usePhotos, useRoutines, useRuns } from '../lib/useData'
 import { PageHead, Empty, Ring } from '../components/ui'
 import { DOW, todayStr } from '../lib/dates'
 import { award, celebrate, pointScale, revoke, uid, fmtMs } from '../lib/engine'
@@ -68,7 +68,7 @@ export default function Routines() {
             <span className="muted">{mem(r.memberId)?.name ?? 'Everyone'} • {r.days.length === 7 ? 'daily' : r.days.map((d) => DOW[d]).join(' ')}</span>
           </div>
           {(mode === 'list' || mode === 'focus') && <Runner r={r} run={runs.find((x) => x.routineId === r.id)} focus={mode === 'focus'} />}
-          {mode === 'edit' && <Editor r={r} onDeleted={() => { setSelId(undefined); setMode('list') }} />}
+          {mode === 'edit' && <Editor r={r} onDeleted={() => { setSelId(undefined); setMode('list') }} onCopied={(id) => { setSelId(id); setMode('edit') }} />}
           {mode === 'print' && <PrintStudio r={r} childName={mem(r.memberId)?.name} />}
         </>
       )}
@@ -167,28 +167,60 @@ function Focus({ r, done, onDone, pct }: { r: Routine; done: string[]; onDone: (
 }
 
 /* ---------- editing ---------- */
-function Editor({ r, onDeleted }: { r: Routine; onDeleted: () => void }) {
+function LibraryTile({ p, selected, onPick, onRemove }: { p: PhotoBlob; selected: boolean; onPick: () => void; onRemove: () => void }) {
+  const url = usePhoto(p.id)
+  return (
+    <div className={`icon-tile ${selected ? 'on' : ''}`} style={{ position: 'relative' }}>
+      <button onClick={onPick} aria-pressed={selected} style={{ background: 'none', border: 0, color: 'inherit', font: 'inherit', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, padding: 0, width: '100%' }}>
+        {url ? <img src={url} alt="" style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 10 }} /> : <Star size={30} />}
+        <span>{p.name ?? 'Picture'}</span>
+      </button>
+      <button className="btn ghost sm danger" onClick={onRemove} aria-label="Delete picture" style={{ position: 'absolute', top: 2, right: 2, padding: 2 }}><Trash2 size={13} /></button>
+    </div>
+  )
+}
+
+function Editor({ r, onDeleted, onCopied }: { r: Routine; onDeleted: () => void; onCopied: (id: number) => void }) {
   const members = useMembers()
+  const library = usePhotos()
+  const prefs = useIconPrefs()
   const [cat, setCat] = useState('morning')
   const [q, setQ] = useState('')
   const [icon, setIcon] = useState('teeth')
   const [title, setTitle] = useState('')
   const [mins, setMins] = useState('')
   const [photoId, setPhotoId] = useState<number>()
-  const list = ICONS.filter((i) => (q ? (i.label + i.key).toLowerCase().includes(q.toLowerCase()) : i.cat === cat))
+  const hidden = new Set(prefs.hidden)
+  const shown = ICONS.filter((i) => !hidden.has(i.key))
+  const list = q
+    ? shown.filter((i) => (i.label + i.key).toLowerCase().includes(q.toLowerCase()))
+    : shown.filter((i) => i.cat === cat)
   const save = (p: Partial<Routine>) => db.routines.update(r.id, p)
   const move = (i: number, d: number) => { const s = [...r.steps]; const j = i + d; if (j < 0 || j >= s.length) return; [s[i], s[j]] = [s[j], s[i]]; void save({ steps: s }) }
+  const setHidden = (next: string[]) => setKV('iconPrefs', { hidden: next })
 
   async function add() {
     const label = title.trim() || getIcon(icon).label
     await save({ steps: [...r.steps, { id: uid(), title: label, icon, mins: mins ? Number(mins) : undefined, photoId }] })
     setTitle(''); setMins(''); setPhotoId(undefined)
   }
-  async function pickPhoto(f?: File) {
+  async function addPicture(f?: File) {
     if (!f) return
     const blob = await shrinkImage(f)
-    setPhotoId((await db.photos.add({ blob } as never)) as number)
+    const name = title.trim() || f.name.replace(/\.[^.]+$/, '')
+    setPhotoId((await db.photos.add({ blob, name, createdAt: Date.now() } as never)) as number)
   }
+  async function removePicture(p: PhotoBlob) {
+    if (!confirm(`Delete "${p.name ?? 'this picture'}" from your library? Steps that use it will fall back to the default picture.`)) return
+    if (photoId === p.id) setPhotoId(undefined)
+    await db.photos.delete(p.id)
+  }
+  async function duplicate() {
+    const { id: _id, ...rest } = r
+    const copy = await db.routines.add({ ...rest, name: `${r.name} (copy)`, steps: r.steps.map((s) => ({ ...s, id: uid() })) } as never)
+    onCopied(copy as number)
+  }
+
   return (
     <div className="grid g2 no-print">
       <div className="card" style={{ marginTop: 0 }}>
@@ -215,24 +247,47 @@ function Editor({ r, onDeleted }: { r: Routine; onDeleted: () => void }) {
             </div>
           ))}
         </div>
-        <button className="btn danger sm" style={{ marginTop: 16 }} onClick={async () => { if (confirm(`Delete routine "${r.name}"?`)) { await db.routines.delete(r.id); onDeleted() } }}><Trash2 size={14} />Delete routine</button>
+        <div className="row" style={{ marginTop: 16 }}>
+          <button className="btn sm" onClick={duplicate}><Copy size={14} />Duplicate routine</button>
+          <button className="btn danger sm" onClick={async () => { if (confirm(`Delete routine "${r.name}"?`)) { await db.routines.delete(r.id); onDeleted() } }}><Trash2 size={14} />Delete routine</button>
+        </div>
       </div>
 
       <div className="card" style={{ marginTop: 0 }}>
-        <h3>Add a step</h3>
+        <h3>My pictures</h3>
+        <div className="muted small">Every picture you upload is saved here. Tap one to use it in the step you are adding, in any routine.</div>
+        <div className="icon-grid" style={{ marginTop: 10 }}>
+          {library.length === 0 && <Empty>No pictures yet. Upload one below.</Empty>}
+          {[...library].sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '')).map((p) => (
+            <LibraryTile key={p.id} p={p} selected={photoId === p.id} onPick={() => setPhotoId(photoId === p.id ? undefined : p.id)} onRemove={() => removePicture(p)} />
+          ))}
+        </div>
+        <div className="row" style={{ marginTop: 10 }}>
+          <label className="btn sm"><ImagePlus size={15} />Upload new picture<input type="file" accept="image/*" hidden onChange={(e) => addPicture(e.target.files?.[0])} /></label>
+          {photoId && <span className="muted small">Picture chosen for this step ✓</span>}
+        </div>
+
+        <h3 style={{ marginTop: 18 }}>Add a step</h3>
         <div className="row" style={{ margin: '10px 0' }}>
-          <input style={{ flex: 1 }} placeholder="Search pictures (tooth, dog, bed…)" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input style={{ flex: 1 }} placeholder="Search built-in pictures (tooth, dog, bed…)" value={q} onChange={(e) => setQ(e.target.value)} />
+          {prefs.hidden.length > 0 && <button className="btn sm" onClick={() => setHidden([])}><Eye size={14} />Restore {prefs.hidden.length} hidden</button>}
+          <button className="btn sm danger" onClick={() => { if (confirm('Hide all built-in pictures? Only your own pictures will show in this picker. You can restore them any time.')) setHidden(ICONS.map((i) => i.key)) }}><EyeOff size={14} />Hide all</button>
         </div>
         {!q && <div className="row" style={{ marginBottom: 8 }}>{Object.entries(ICON_CATS).map(([k, l]) => <button key={k} className={`tab ${cat === k ? 'on' : ''}`} onClick={() => setCat(k)}>{l}</button>)}</div>}
         <div className="icon-grid">
-          {list.map((i) => <button key={i.key} className={`icon-tile ${icon === i.key ? 'on' : ''}`} onClick={() => { setIcon(i.key); if (!title) setTitle(i.label) }}><i.I size={30} />{i.label}</button>)}
+          {list.length === 0 && <Empty>All of these are hidden. Use Restore above.</Empty>}
+          {list.map((i) => (
+            <div key={i.key} style={{ position: 'relative' }}>
+              <button className={`icon-tile ${icon === i.key ? 'on' : ''}`} style={{ width: '100%' }} onClick={() => { setIcon(i.key); if (!title) setTitle(i.label) }}><i.I size={30} />{i.label}</button>
+              <button className="btn ghost sm" onClick={() => setHidden([...prefs.hidden, i.key])} aria-label={`Hide ${i.label}`} style={{ position: 'absolute', top: 2, right: 2, padding: 2 }}><EyeOff size={12} /></button>
+            </div>
+          ))}
         </div>
         <div className="row" style={{ marginTop: 12 }}>
           <label className="f">Words<input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={getIcon(icon).label} /></label>
           <label className="f" style={{ flex: '0 0 90px' }}>Minutes<input type="number" min={0} max={90} value={mins} onChange={(e) => setMins(e.target.value)} /></label>
         </div>
         <div className="row" style={{ marginTop: 10 }}>
-          <label className="btn sm"><ImagePlus size={15} />{photoId ? 'Photo added ✓' : 'Use own photo'}<input type="file" accept="image/*" hidden onChange={(e) => pickPhoto(e.target.files?.[0])} /></label>
           <span className="sp" /><button className="btn primary" onClick={add}><Plus size={16} />Add step</button>
         </div>
       </div>
@@ -241,36 +296,48 @@ function Editor({ r, onDeleted }: { r: Routine; onDeleted: () => void }) {
 }
 
 /* ---------- print studio ---------- */
+const DAY_LETTER = ['Su', 'M', 'T', 'W', 'TH', 'F', 'Sa']
+
 function PrintStudio({ r, childName }: { r: Routine; childName?: string }) {
   const [layout, setLayout] = useState<'list' | 'grid'>('list')
-  const [cols, setCols] = useState(2)
+  const [colSetting, setColSetting] = useState<'auto' | '1' | '2' | '3'>('auto')
   const [size, setSize] = useState(72)
   const [boxes, setBoxes] = useState(true)
   const [nums, setNums] = useState(true)
+  const days = [...r.days].sort((a, b) => a - b)
+  const n = r.steps.length
+  // long lists split into 2 or 3 columns so they still fit one page
+  const autoCols = n > 18 ? 3 : n > 9 ? 2 : 1
+  const cols = colSetting === 'auto' ? autoCols : Number(colSetting)
+  const pic = cols > 1 ? Math.min(size, 60) : size
   return (
     <>
       <div className="card no-print">
         <div className="row">
           <div className="seg"><button className={layout === 'list' ? 'on' : ''} onClick={() => setLayout('list')}>Rows</button><button className={layout === 'grid' ? 'on' : ''} onClick={() => setLayout('grid')}>Cards</button></div>
-          {layout === 'grid' && <label className="row muted">Columns<select value={cols} onChange={(e) => setCols(Number(e.target.value))}>{[2, 3, 4].map((n) => <option key={n}>{n}</option>)}</select></label>}
+          <label className="row muted">Columns<select value={colSetting} onChange={(e) => setColSetting(e.target.value as 'auto' | '1' | '2' | '3')}><option value="auto">Auto</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
           <label className="row muted">Picture size<input type="range" min={44} max={140} value={size} onChange={(e) => setSize(Number(e.target.value))} /></label>
           <label className="row muted"><input type="checkbox" checked={nums} onChange={(e) => setNums(e.target.checked)} />Numbers</label>
           <label className="row muted"><input type="checkbox" checked={boxes} onChange={(e) => setBoxes(e.target.checked)} />Check boxes</label>
           <span className="sp" />
           <button className="btn primary" onClick={() => window.print()}><Printer size={16} />Print</button>
         </div>
-        <div className="muted small" style={{ marginTop: 8 }}>Prints black and white on Letter or A4. In the print dialog, turn off "headers and footers" for the cleanest page.</div>
+        <div className="muted small" style={{ marginTop: 8 }}>Prints black and white on Letter or A4, filling the page. Auto uses 2 columns for longer lists and 3 for very long ones. Check boxes show one box per day this routine runs. In the print dialog, turn off "headers and footers" for the cleanest page.</div>
       </div>
       <div className="print-root">
-        <div className="pr-sheet">
+        <div className="pr-sheet pr-fill">
           <div className="pr-head"><h1>{r.name}</h1><div style={{ fontSize: 22, fontWeight: 700 }}>{childName ?? ''}</div></div>
           <div className={layout === 'grid' ? 'pr-grid' : 'pr-list'} style={{ ['--cols' as string]: cols }}>
             {r.steps.map((s, i) => (
               <div className="pr-step" key={s.id}>
                 {nums && <div className="pr-num">{i + 1}</div>}
-                <div className="pr-pic" style={{ width: size, height: size }}><Pic s={s} size={size} print /></div>
+                <div className="pr-pic" style={{ width: pic, height: pic }}><Pic s={s} size={pic} print /></div>
                 <div className="pr-label">{s.title}{s.mins ? <span style={{ fontSize: 16, fontWeight: 500 }}> ({s.mins} min)</span> : null}</div>
-                {boxes && <div className="pr-box" />}
+                {boxes && days.length > 0 && (
+                  <div className="pr-days">
+                    {days.map((d) => <div className="pr-dcol" key={d}><span>{DAY_LETTER[d]}</span><i className="pr-box" /></div>)}
+                  </div>
+                )}
               </div>
             ))}
           </div>

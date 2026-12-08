@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db } from '../db'
+import { db, getKV } from '../db'
 
 export const useMembers = () => useLiveQuery(() => db.members.toArray(), [], [])
 export const useEvents = () => useLiveQuery(() => db.events.toArray(), [], [])
@@ -16,3 +16,5 @@ export const useLists = () => useLiveQuery(() => db.lists.toArray(), [], [])
 export const useListItems = () => useLiveQuery(() => db.listItems.toArray(), [], [])
 export const useVault = () => useLiveQuery(() => db.vault.orderBy('date').reverse().toArray(), [], [])
 export const useGoals = () => useLiveQuery(() => db.goals.toArray(), [], [])
+export const usePhotos = () => useLiveQuery(() => db.photos.toArray(), [], [])
+export const useIconPrefs = () => useLiveQuery(() => getKV<{ hidden: string[] }>('iconPrefs', { hidden: [] }), [], { hidden: [] })
