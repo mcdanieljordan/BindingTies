@@ -173,6 +173,8 @@ label.f > input, label.f > select, label.f > textarea { color: var(--ink); font-
 .pr-dcol .pr-box { width: 30px; height: 30px; border-width: 3px; border-radius: 6px; }
 .pr-grid .pr-days { margin: 6px auto 0; }
 .pr-days.tight { gap: 6px; }
+.pr-fill .pr-list .pr-step { flex-wrap: wrap; align-content: center; }
+.pr-days.tight { width: 100%; margin: 4px 0 0 80px; justify-content: flex-start; }
 .pr-days.tight .pr-box { width: 22px; height: 22px; border-width: 2px; }
 .pr-step, .pr-label { min-width: 0; }
 .pr-label { overflow-wrap: anywhere; }
