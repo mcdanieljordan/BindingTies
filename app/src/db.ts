@@ -211,6 +211,9 @@ export interface Goal {
 export interface PhotoBlob {
   id: number
   blob: Blob
+  /** name shown in the picture library (the words used when it was added) */
+  name?: string
+  createdAt?: number
 }
 export interface KV {
   key: string
@@ -272,7 +275,7 @@ db.version(4).stores({ emergency: 'id' })
 /* Random ids that stay unique across devices (fits safely in a JS number). */
 export const newId = () => Math.floor(Math.random() * 2 ** 48) + 1
 export const SYNCED = ['members', 'events', 'routines', 'runs', 'ledger', 'rewards', 'chores', 'meds', 'doses', 'timers', 'alarms', 'lists', 'listItems', 'vault', 'goals', 'photos', 'journal', 'policy', 'journalMedia', 'emergency'] as const
-export const SYNCED_KV = ['quest', 'feeds', 'prefs', 'choreTemplates']
+export const SYNCED_KV = ['quest', 'feeds', 'prefs', 'choreTemplates', 'iconPrefs']
 
 const isRemote = () => !!(Dexie.currentTransaction as unknown as { remote?: boolean } | null)?.remote
 const queue = (tbl: string, rid: unknown) => {
