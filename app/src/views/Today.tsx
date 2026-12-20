@@ -9,6 +9,7 @@ import { questProgress } from '../lib/engine'
 import { Ico } from '../lib/icons'
 import JoinRequests from '../sync/JoinRequests'
 import InstallHint from '../components/InstallHint'
+import CheckIns from '../components/CheckIns'
 
 export default function Today() {
   const { go, family } = useApp()
@@ -85,6 +86,8 @@ export default function Today() {
             ))}
           </div>
         </div>}
+
+        {family?.status === 'approved' && !limited && <CheckIns />}
 
         <div className="card" style={{ marginTop: 0 }}>
           <div className="row between"><h3><Hand size={16} style={{ verticalAlign: -2 }} /> Up for grabs</h3><button className="btn sm" onClick={() => go('family')}>Open</button></div>

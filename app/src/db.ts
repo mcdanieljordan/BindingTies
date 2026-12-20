@@ -215,6 +215,17 @@ export interface PhotoBlob {
   name?: string
   createdAt?: number
 }
+/** a person's last "Check in": where they were when they tapped it. One row per person (id = member id), cleared after 24 hours. */
+export interface CheckIn {
+  id: number
+  memberId: number
+  lat: number
+  lng: number
+  /** accuracy in meters */
+  acc?: number
+  ts: number
+  note?: string
+}
 export interface KV {
   key: string
   value: unknown
@@ -244,6 +255,7 @@ export const db = new Dexie('familyos-v2') as Dexie & {
   policy: EntityTable<JournalPolicy, 'id'>
   journalMedia: EntityTable<JournalMedia, 'id'>
   emergency: EntityTable<EmergencyInfo, 'id'>
+  checkins: EntityTable<CheckIn, 'id'>
   kv: EntityTable<KV, 'key'>
 }
 
@@ -271,10 +283,11 @@ db.version(1).stores({
 db.version(2).stores({ journal: 'id, date, ownerMemberId', policy: 'id' })
 db.version(3).stores({ journalMedia: 'id, entryId' })
 db.version(4).stores({ emergency: 'id' })
+db.version(5).stores({ checkins: 'id' })
 
 /* Random ids that stay unique across devices (fits safely in a JS number). */
 export const newId = () => Math.floor(Math.random() * 2 ** 48) + 1
-export const SYNCED = ['members', 'events', 'routines', 'runs', 'ledger', 'rewards', 'chores', 'meds', 'doses', 'timers', 'alarms', 'lists', 'listItems', 'vault', 'goals', 'photos', 'journal', 'policy', 'journalMedia', 'emergency'] as const
+export const SYNCED = ['members', 'events', 'routines', 'runs', 'ledger', 'rewards', 'chores', 'meds', 'doses', 'timers', 'alarms', 'lists', 'listItems', 'vault', 'goals', 'photos', 'journal', 'policy', 'journalMedia', 'emergency', 'checkins'] as const
 export const SYNCED_KV = ['quest', 'feeds', 'prefs', 'choreTemplates', 'iconPrefs']
 
 const isRemote = () => !!(Dexie.currentTransaction as unknown as { remote?: boolean } | null)?.remote
